@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -23,7 +24,7 @@ const MAX_REQUESTS = 12;
 const MAX_BODY_BYTES = 24_000;
 
 function jsonError(error: string, status: number, extraHeaders?: HeadersInit) {
-  return NextResponse.json({ error }, { status, headers: extraHeaders });
+  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store", ...extraHeaders } });
 }
 
 function isAllowedOrigin(request: Request) {
@@ -66,6 +67,18 @@ export async function POST(request: Request) {
   }
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (declaredLength > MAX_BODY_BYTES) return jsonError("Message is too large.", 413);
+
+  let supabase;
+  try {
+    supabase = await createClient();
+  } catch {
+    return jsonError("Authentication is not configured.", 503);
+  }
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return jsonError("Please sign in to use Emosmesis AI.", 401);
+  if (user.app_metadata?.access_approved !== true) {
+    return jsonError("Your account is awaiting approval.", 403);
+  }
 
   const limit = takeRateLimit(request);
   if (!limit.allowed) {
