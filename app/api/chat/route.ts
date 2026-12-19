@@ -43,7 +43,9 @@ function takeRateLimit(request: Request) {
   for (const [key, state] of rateLimit) {
     if (state.resetAt <= now) rateLimit.delete(key);
   }
-  const key = request.headers.get("x-real-ip")?.trim() || "unknown";
+  const forwarded = request.headers.get("x-forwarded-for");
+  const forwardedClient = forwarded?.split(",").at(-1)?.trim();
+  const key = request.headers.get("x-real-ip")?.trim() || forwardedClient || "unknown";
   const current = rateLimit.get(key);
   if (!current || current.resetAt <= now) {
     rateLimit.set(key, { count: 1, resetAt: now + WINDOW_MS });
