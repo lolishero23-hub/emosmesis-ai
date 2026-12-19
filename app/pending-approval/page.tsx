@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 export default async function PendingApprovalPage() {
   const supabase=await createClient();
   const {data:{user}}=await supabase.auth.getUser();
