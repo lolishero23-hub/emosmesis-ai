@@ -39,14 +39,14 @@ function isAllowedOrigin(request: Request) {
   }
 }
 
-function takeRateLimit(request: Request) {
+function takeRateLimit(userId: string) {
   const now = Date.now();
   for (const [key, state] of rateLimit) {
     if (state.resetAt <= now) rateLimit.delete(key);
   }
-  const forwarded = request.headers.get("x-forwarded-for");
-  const forwardedClient = forwarded?.split(",").at(-1)?.trim();
-  const key = request.headers.get("x-real-ip")?.trim() || forwardedClient || "unknown";
+  // Key by the authenticated account, not client-supplied forwarding headers.
+  // This avoids trivial rate-limit evasion by spoofing X-Forwarded-For.
+  const key = userId;
   const current = rateLimit.get(key);
   if (!current || current.resetAt <= now) {
     rateLimit.set(key, { count: 1, resetAt: now + WINDOW_MS });
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     return jsonError("Your account is awaiting approval.", 403);
   }
 
-  const limit = takeRateLimit(request);
+  const limit = takeRateLimit(user.id);
   if (!limit.allowed) {
     return jsonError("Too many requests. Please wait a minute and try again.", 429, {
       "Retry-After": String(limit.retryAfter)
