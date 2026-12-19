@@ -121,7 +121,7 @@ export default function Home() {
       <section className="main-panel">
         <header className="topbar">
           <div className="breadcrumb">Emosmesis <span>/</span> <strong>{mode}</strong></div>
-          <a className="top-link" href="/privacy">Privacy</a>
+          <div className="top-actions"><a className="top-link" href="/privacy">Privacy</a><form action="/api/auth/signout" method="post"><button className="top-link signout-link" type="submit">Sign out</button></form></div>
         </header>
 
         <div className="workspace">
