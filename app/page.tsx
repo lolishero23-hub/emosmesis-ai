@@ -1,81 +1,200 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 
-type Message = { role: "assistant" | "user"; text: string };
 type Mode = "Chat" | "Planner" | "Research" | "Coding";
+type Message = { role: "user" | "assistant"; content: string };
 
-const starters: Record<Mode, string> = {
-  Chat: "Hey! I'm Emosmesis, your AI buddy. I can help you think, learn, plan and create. What would you like to work on?",
-  Planner: "Tell me what you need to get done and when. I'll help break it into clear, manageable steps.",
-  Research: "What topic are you curious about? I can help you frame questions and organize your research.",
-  Coding: "Tell me what you're building, which language you're using, and what you'd like help with."
+const modes: { name: Mode; description: string }[] = [
+  { name: "Chat", description: "Ask anything, think out loud, or learn something new." },
+  { name: "Planner", description: "Turn a goal into a clear, practical plan." },
+  { name: "Research", description: "Explore a topic and understand the key ideas." },
+  { name: "Coding", description: "Understand code, debug errors, and build projects." }
+];
+
+const introductions: Record<Mode, string> = {
+  Chat: "Hello. I'm Emosmesis. What would you like to work on?",
+  Planner: "What are you trying to get done? Tell me the goal and any deadline.",
+  Research: "What topic would you like to understand? I can explain ideas and help structure research. I do not fetch live web sources in this version.",
+  Coding: "Tell me what you're building, the language or framework, and what is not working."
 };
-
-function makeDemoReply(input: string, mode: Mode) {
-  const clean = input.trim();
-  if (mode === "Planner") return "Let's make this manageable:\n1. Define the outcome you want.\n2. Split it into small tasks.\n3. Choose the first task and a realistic time for it.\n\nShare your deadline and I can help shape the plan.";
-  if (mode === "Research") return "A good research starting point:\n1. Turn the topic into one clear question.\n2. Look for reliable, recent sources.\n3. Compare what the sources agree and disagree on.\n\nI don't have live web research connected in this starter version, so verify facts with trusted sources.";
-  if (mode === "Coding") return "I can help plan the code, explain errors, and draft examples. This starter is currently a demo interface and isn't connected to a live coding model yet.\n\nWhat language or framework are you using?";
-  if (/^(hi|hello|hey|namaste|नमस्ते)/i.test(clean)) return "Hey! 👋 Great to see you. What shall we make or figure out today?";
-  return "I got your message! I'm currently running in starter-demo mode, so I can't call an AI model yet. The interface is ready for the next step: connecting a model securely through a server-side API key.\n\nFor now, tell me whether you'd like help with chatting, planning, research or coding.";
-}
 
 export default function Home() {
   const [mode, setMode] = useState<Mode>("Chat");
-  const [messages, setMessages] = useState<Message[]>([{ role: "assistant", text: starters.Chat }]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  function chooseMode(next: Mode) {
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, sending]);
+
+  function changeMode(next: Mode) {
+    if (sending) return;
     setMode(next);
-    setMessages([{ role: "assistant", text: starters[next] }]);
+    setMessages([]);
+    setError("");
   }
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = input.trim();
-    if (!text || busy) return;
-    setMessages((old) => [...old, { role: "user", text }]);
+  function newChat() {
+    if (sending) return;
+    setMessages([]);
+    setError("");
     setInput("");
-    setBusy(true);
-    window.setTimeout(() => {
-      setMessages((old) => [...old, { role: "assistant", text: makeDemoReply(text, mode) }]);
-      setBusy(false);
-    }, 450);
+    inputRef.current?.focus();
+  }
+
+  async function send(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const text = input.trim();
+    if (!text || sending) return;
+    const nextMessages: Message[] = [...messages, { role: "user", content: text }];
+    setMessages(nextMessages);
+    setInput("");
+    setError("");
+    setSending(true);
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, messages: nextMessages.slice(-12) })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+      if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("The AI returned an empty response. Please try again.");
+      setMessages((current) => [...current, { role: "assistant", content: data.reply }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setSending(false);
+      inputRef.current?.focus();
+    }
+  }
+
+  function onInputKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void send();
+    }
   }
 
   return (
-    <main className="shell">
+    <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">E</div><div><strong>Emosmesis</strong><span>AI BUDDY</span></div></div>
-        <div className="side-label">WORKSPACE</div>
-        <button className="new-chat" onClick={() => chooseMode(mode)}>＋ <span>New conversation</span></button>
-        <div className="side-label modes-label">YOUR MODES</div>
-        {(["Chat", "Planner", "Research", "Coding"] as Mode[]).map((item) => (
-          <button key={item} className={mode === item ? "mode active" : "mode"} onClick={() => chooseMode(item)}>
-            <span className="mode-icon">{item === "Chat" ? "✦" : item === "Planner" ? "▦" : item === "Research" ? "⌕" : "</>"}</span>{item}
-          </button>
-        ))}
-        <div className="sidebar-bottom"><div className="avatar">E</div><div><strong>Your AI space</strong><span>Starter edition</span></div></div>
+        <a className="wordmark" href="/" aria-label="Emosmesis home">
+          <span className="wordmark-symbol">E</span>
+          <span>emosmesis</span>
+        </a>
+
+        <button className="new-chat" onClick={newChat} disabled={sending}>
+          <span aria-hidden="true">＋</span> New chat
+        </button>
+
+        <div className="nav-label">WORKSPACE</div>
+        <nav className="mode-list" aria-label="Assistant modes">
+          {modes.map((item) => (
+            <button
+              className={mode === item.name ? "mode-link selected" : "mode-link"}
+              key={item.name}
+              onClick={() => changeMode(item.name)}
+              disabled={sending}
+              aria-current={mode === item.name ? "page" : undefined}
+            >
+              <span className="mode-dot" aria-hidden="true" />
+              <span>{item.name}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-note">
+          <span className="note-line" />
+          <p>Clear thinking.<br />Useful answers.</p>
+        </div>
+        <div className="sidebar-bottom">
+          <span className="status-dot" /> AI connection available when configured
+        </div>
       </aside>
 
       <section className="main-panel">
-        <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{mode}</b></div><div className="status"><i /> Starter mode</div></header>
-        <div className="content">
-          <div className="welcome"><div className="eyebrow">YOUR IDEAS, IN MOTION</div><h1>Make room for<br /><em>what's possible.</em></h1><p>Your all-in-one space to think clearly, learn faster and turn ideas into action.</p></div>
-          <div className="chat-card">
-            <div className="chat-head"><div className="bot-avatar">✦</div><div><strong>Emosmesis AI</strong><span>Friendly assistant · {mode} mode</span></div><div className="online"><i /> READY</div></div>
-            <div className="messages" aria-live="polite">
-              {messages.map((message, index) => <div key={index} className={message.role === "user" ? "message user-message" : "message assistant-message"}><div className="message-avatar">{message.role === "user" ? "Y" : "✦"}</div><div className="bubble">{message.text}</div></div>)}
-              {busy && <div className="typing">Emosmesis is thinking<span>•••</span></div>}
-            </div>
-            <form className="composer" onSubmit={sendMessage}><input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Message Emosmesis..." aria-label="Message Emosmesis" /><button type="submit" disabled={!input.trim() || busy}>Send <span>↗</span></button></form>
-            <div className="disclaimer">Starter demo · Replies are sample responses, not generated by a live AI model yet.</div>
+        <header className="topbar">
+          <div className="breadcrumb">Emosmesis <span>/</span> <strong>{mode}</strong></div>
+          <a className="top-link" href="/privacy">Privacy</a>
+        </header>
+
+        <div className="workspace">
+          <div className="intro">
+            <div className="eyebrow">A QUIETER KIND OF AI</div>
+            <h1>Think clearly.<br /><span>Make progress.</span></h1>
+            <p className="intro-copy">A straightforward AI workspace for questions, plans, research and code.</p>
           </div>
-          <div className="quick-prompts"><span>TRY ASKING</span>{["Help me plan my week", "Explain a difficult topic", "Help me start a coding project"].map((prompt) => <button key={prompt} onClick={() => setInput(prompt)}>{prompt} ↗</button>)}</div>
+
+          <section className="conversation" aria-label="Conversation">
+            <div className="conversation-header">
+              <div>
+                <div className="assistant-name">Emosmesis AI</div>
+                <div className="assistant-mode">{mode} assistant</div>
+              </div>
+              <button className="clear-button" onClick={newChat} disabled={sending}>New conversation</button>
+            </div>
+
+            <div className="message-list" aria-live="polite">
+              {messages.length === 0 && (
+                <div className="empty-state">
+                  <div className="empty-mark">E</div>
+                  <h2>{introductions[mode]}</h2>
+                  <p>{modes.find((item) => item.name === mode)?.description}</p>
+                </div>
+              )}
+              {messages.map((message, index) => (
+                <article className={message.role === "user" ? "message user-message" : "message assistant-message"} key={index}>
+                  <div className="message-role">{message.role === "user" ? "YOU" : "EMOSMESIS"}</div>
+                  <p>{message.content}</p>
+                </article>
+              ))}
+              {sending && (
+                <div className="thinking" role="status">
+                  <span className="thinking-pulse" /> Generating response
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            {error && <div className="error-message" role="alert">{error}</div>}
+            <form className="composer" onSubmit={send}>
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={onInputKeyDown}
+                placeholder="Ask a question or describe what you need..."
+                aria-label="Message Emosmesis AI"
+                rows={2}
+                maxLength={4000}
+                disabled={sending}
+              />
+              <div className="composer-bottom">
+                <span>Enter to send · Shift + Enter for a new line</span>
+                <button className="send-button" type="submit" disabled={!input.trim() || sending}>
+                  {sending ? "Working..." : "Send"} <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </form>
+            <p className="privacy-hint">Avoid sharing passwords, financial details, or sensitive personal information.</p>
+          </section>
+
+          <div className="mode-description">
+            <span className="mode-description-label">{mode.toUpperCase()}</span>
+            <span>{modes.find((item) => item.name === mode)?.description}</span>
+          </div>
         </div>
-        <footer>Built with curiosity. <span>EMOSMESIS AI · 2026</span></footer>
+
+        <footer className="site-footer">
+          <span>EMOSMESIS AI</span>
+          <div><a href="/privacy">Privacy Policy</a><a href="/terms">Terms &amp; Conditions</a><a href="https://github.com/lolishero23-hub/emosmesis-ai" target="_blank" rel="noreferrer">Source code</a></div>
+        </footer>
       </section>
     </main>
   );
