@@ -60,7 +60,7 @@ export default function Home() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, messages: nextMessages.slice(-12) })
+        body: JSON.stringify({ mode, messages: nextMessages.slice(-10) })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The request could not be completed.");
@@ -172,7 +172,7 @@ export default function Home() {
                 placeholder="Ask a question or describe what you need..."
                 aria-label="Message Emosmesis AI"
                 rows={2}
-                maxLength={4000}
+                maxLength={3000}
                 disabled={sending}
               />
               <div className="composer-bottom">
