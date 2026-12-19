@@ -28,4 +28,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!auth|pending-approval|privacy|terms|_next/static|_next/image|favicon.ico|api/auth).*)"] };
+export const config = { matcher: ["/((?!auth|pending-approval|privacy|terms|_next/static|_next/image|favicon.ico|api/auth|api/chat).*)"] };
