@@ -144,3 +144,10 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .text-button { border:0; background:transparent; color:#555; font:inherit; font-size:11px; cursor:pointer; }
 .auth-page > footer { margin-top:auto; padding:20px clamp(20px,5vw,64px); border-top:1px solid #e8e8e8; color:#999; font-size:9px; letter-spacing:1.3px; }
 @media(max-width:520px){.auth-card{margin:34px auto;padding:24px 20px}.auth-card h1{font-size:31px}}
+
+.top-actions { display:flex; align-items:center; gap:18px; }
+.top-actions form { margin:0; }
+.signout-link { border:0; padding:0; background:transparent; cursor:pointer; font:inherit; }
+.signout-link:hover { color:#171717; text-decoration:underline; text-underline-offset:3px; }
+.text-button:hover { color:#171717; text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:520px){.top-actions{gap:12px}.top-link,.signout-link{font-size:10px}}
