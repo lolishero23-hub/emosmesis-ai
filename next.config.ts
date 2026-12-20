@@ -1,7 +1,9 @@
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
-initOpenNextCloudflareForDev();
+if (process.env.NODE_ENV === "development") {
+  initOpenNextCloudflareForDev();
+}
 
 // Allow the configured Supabase project origin for browser auth/session traffic.
 // Keep the policy restricted to that exact origin rather than allowing arbitrary hosts.
