@@ -8,6 +8,13 @@
 /out/
 /build
 
+# Cloudflare / OpenNext generated output and local state
+/.open-next/
+/.wrangler/
+/.dev.vars
+/.dev.vars.*
+/worker-configuration.d.ts
+
 # production
 /dist
 
